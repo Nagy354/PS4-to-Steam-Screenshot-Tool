@@ -1,76 +1,119 @@
 # PS4-to-Steam Screenshot Tool
 
-A simple but effective tool to convert screenshots from your PS4 into the correct format for Steam, while preserving the original "Date Taken."
+A tool to convert screenshots from your PS4 into the format Steam's
+screenshot uploader expects, while preserving the original "Date Taken."
 
-This tool automates the process of renaming files, generating thumbnails, and setting correct timestamps and metadata, making your custom screenshots appear correctly in the Steam Uploader.
-
----
-
-## Features
-
-- **Automatic Renaming**  
-  Converts filenames into Steam's required `YYYY-MM-DD_#####.jpg` format.
-
-- **Date Extraction**  
-  Parses the original date from PS4 filenames (e.g., `20220708...`) and applies it to the new file.
-
-- **Accurate Timestamps**  
-  Sets `Date Created`, `Date Modified`, and the EXIF `Date Taken` metadata.
-
-- **Thumbnail Generation**  
-  Automatically creates 200x112 thumbnails required for the Steam Uploader.
-
-- **Drag-and-Drop Simplicity**  
-  Process an entire folder by simply dragging it onto the script.
+It renames files to Steam's `YYYY-MM-DD_#####.jpg` scheme, generates the
+200x112 thumbnail Steam requires, and sets the file's Date Created /
+Date Modified and EXIF "Date Taken" to match the date embedded in the
+original PS4 filename.
 
 ---
 
-## Prerequisites
+## What changed
 
-The tool requires [ImageMagick](https://imagemagick.org/script/download.php) to be installed.
+This used to be a `.bat` script that shelled out to a separately
+installed copy of ImageMagick and a bundled `exiftool.exe`. It's been
+rewritten as a small Python app with a proper window (folder pickers,
+a progress bar, a log) instead of a black console window you drag
+folders onto. The old bugs that made it unreliable are fixed:
 
-**Installation Note:**  
-During setup, ensure you check the option to _"Add application directory to your system path"_.
-
-> `exiftool.exe` is already included, so no additional installation is required.
-
----
-
-## Usage
-
-1. **Download the [latest release](https://github.com/Egan354/PS4-to-Steam-Screenshot-Tool/releases)**  
-   Grab the `.zip` file from the Releases section.
-
-2. **Extract the files**  
-   Unzip the contents to a folder of your choice (e.g., Desktop).
-
-3. **Prepare your screenshots**  
-   Place all screenshots to be converted in a single folder.  
-   For best results, filenames should include a timestamp like `Screenshot_20220708155658.jpg`.
-
-4. **Run the tool**  
-   Drag your screenshot folder onto `ps4_to_steam_tool.bat`.
-
-5. **Enter the Steam App ID**  
-   When prompted, input the App ID of the game.  
-   For example, Cuphead’s store URL is `https://store.steampowered.com/app/268910/`, so the App ID is `268910`.
-
-6. **Done**  
-   The tool will process your files, open the output folder, and relaunch Steam.  
-   Your screenshots will be ready for upload with the correct metadata.
+- **Date parsing was fragile.** The batch script only looked at the text
+  after the *last* underscore in a filename and assumed the first 8
+  characters were `YYYYMMDD`. Anything that didn't match that exact
+  shape (an extra suffix like `_1`, no underscore, a different naming
+  scheme) silently produced a wrong date or fell back to "today." The
+  new version scans the whole filename for a valid embedded date/time
+  and validates it before using it.
+- **It required installing ImageMagick separately** (with a "add to
+  PATH" checkbox that's easy to miss) and shipping a raw `exiftool.exe`
+  next to the script. Both are gone - image conversion and EXIF writing
+  are now done with bundled Python libraries, so the portable `.exe`
+  needs nothing else installed.
+- **Re-running it for the same game/day overwrote your previous
+  import.** The counter always started at 1, so converting a second
+  batch of screenshots for a game you'd already added screenshots to
+  could silently replace the earlier files. It now continues numbering
+  from whatever's already in the output folder.
+- **Failures were easy to miss.** Everything now gets reported per-file
+  in the on-screen log instead of a separate log file you had to go
+  find.
 
 ---
 
-## How It Works
+## Using it
 
-This tool is built using:
+1. **Get `PS4ToSteamTool.exe`** - either grab it from a Release on this
+   repo, or build it yourself in about a minute (see below).
+2. **Copy your PS4 screenshots** into a single folder on your PC. Keep
+   the original filenames - the tool reads the date from them (works
+   with the standard PS4 transfer names like
+   `Screenshot_20220708155658.jpg`, and with most other date-stamped
+   naming schemes too).
+3. **Run `PS4ToSteamTool.exe`.**
+   - Point it at your Steam install folder (it tries to auto-detect
+     this).
+   - Pick your Steam UserData ID from the dropdown (click Refresh
+     after setting the Steam folder if it's empty).
+   - Enter the game's Steam App ID - it's the number in the store URL,
+     e.g. Cuphead's `store.steampowered.com/app/268910/` -> `268910`.
+   - Browse to the folder of screenshots from step 2.
+4. **Click Convert.** By default it closes Steam first (Steam locks its
+   screenshot files while running), converts everything, then reopens
+   Steam and opens the output folder so you can confirm the files are
+   there.
+5. Open Steam's screenshot uploader for that game - your converted
+   shots will show up with the correct date.
 
-- **ImageMagick** for image conversion and thumbnail generation  
-- **ExifTool** for writing EXIF metadata  
-- **PowerShell** for setting filesystem-level timestamps
+Your Steam folder, UserData ID, and last App ID are remembered between
+runs in a small `ps4_to_steam_config.json` next to the exe.
+
+---
+
+## Building the exe yourself
+
+You need a Windows PC with Python 3.9+ (from
+[python.org](https://www.python.org/downloads/) - check "Add python.exe
+to PATH" during setup). Then, in this folder:
+
+```
+build_exe.bat
+```
+
+That installs Pillow, piexif, and PyInstaller, and produces a single
+`PS4ToSteamTool.exe` in the `dist` folder - copy that one file
+anywhere, it's fully self-contained.
+
+(Building it in advance and attaching a ready-made `.exe` to a GitHub
+Release isn't done automatically by this repo - cross-compiling a real
+Windows binary requires actually running on Windows, so the build step
+above is the fastest reliable way to get one.)
+
+### Running from source instead
+
+```
+pip install -r requirements.txt
+python ps4_to_steam_gui.py
+```
+
+---
+
+## How it works now
+
+- **Pillow** for image conversion (JPG/PNG/BMP -> JPG) and thumbnail
+  generation.
+- **piexif** for writing the EXIF "Date Taken" tags.
+- Windows file-timestamp APIs (via `ctypes`) for Date Created / Date
+  Modified.
+- **Tkinter** (built into Python) for the UI.
+
+`ps4_to_steam_core.py` has no GUI dependencies and can be tested on its
+own - see `tests/test_core.py` for a runnable set of checks against the
+date-parsing and conversion pipeline.
 
 ---
 
 ## Contributing
 
-Contributions are welcome. Feel free to fork the repository, submit issues, or open pull requests with improvements or bug fixes.
+Contributions are welcome. Feel free to fork the repository, submit
+issues, or open pull requests with improvements or bug fixes.
