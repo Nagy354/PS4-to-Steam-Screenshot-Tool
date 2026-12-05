@@ -89,7 +89,7 @@ check(f"same-day files got distinct counters: {same_day}", len(same_day) == 2 an
 # thumbnail size check
 sample_thumb = next(thumbs_dir.glob("*.jpg"))
 with Image.open(sample_thumb) as im:
-    check(f"thumbnail fits in 200x112 box (got {im.size})", im.size[0] <= 200 and im.size[1] <= 112)
+    check(f"thumbnail is exactly 200x112 for a 16:9 screenshot (got {im.size})", im.size == (200, 112))
 
 # EXIF check
 sample_full = screenshots_dir / "2022-07-08_00001.jpg"

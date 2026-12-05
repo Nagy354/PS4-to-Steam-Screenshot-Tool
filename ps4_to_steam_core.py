@@ -101,11 +101,17 @@ def convert_to_jpeg(src_path: Path, dest_path: Path) -> None:
 
 
 def make_thumbnail(full_size_path: Path, thumb_path: Path, box=THUMBNAIL_BOX) -> None:
-    """Create the 200x112 thumbnail Steam's uploader expects."""
+    """Create the thumbnail Steam's uploader expects: exactly 200px wide,
+    height scaled to keep the aspect ratio (200x112 for 16:9 screenshots).
+
+    Image.thumbnail() rounds down and gave 199x112 for 1920x1080, so the
+    size is computed explicitly here.
+    """
+    width = box[0]
     with Image.open(full_size_path) as img:
-        img = img.copy()
-        img.thumbnail(box, Image.LANCZOS)
-        img.save(thumb_path, "JPEG", quality=90)
+        height = max(1, round(img.height * width / img.width))
+        thumb = img.resize((width, height), Image.LANCZOS)
+        thumb.save(thumb_path, "JPEG", quality=90)
 
 
 def set_exif_date(jpeg_path: Path, dt: datetime) -> None:
