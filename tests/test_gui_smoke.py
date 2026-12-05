@@ -29,10 +29,15 @@ ok2 = app._validate_inputs()
 assert ok2 is True, f"valid inputs should pass validation, got {ok2}"
 
 app._log("hello from smoke test")
-app._drain_log_queue()
+app._log_queue.put(("progress", 3, 4))
+app.convert_btn.configure(state="disabled")
+app._log_queue.put(("finished",))
+app._drain_log_queue(reschedule=False)
 app.update()
 content = app.log_text.get("1.0", "end")
 assert "hello from smoke test" in content, "log queue should populate the text widget"
+assert app.progress["value"] == 3 and app.progress["maximum"] == 4, "progress should update via the queue"
+assert str(app.convert_btn["state"]) == "normal", "finished message should re-enable the button"
 
 app.destroy()
 print("GUI SMOKE TEST PASSED")

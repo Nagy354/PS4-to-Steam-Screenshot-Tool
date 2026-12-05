@@ -84,10 +84,22 @@ That installs Pillow, piexif, and PyInstaller, and produces a single
 `PS4ToSteamTool.exe` in the `dist` folder - copy that one file
 anywhere, it's fully self-contained.
 
-(Building it in advance and attaching a ready-made `.exe` to a GitHub
-Release isn't done automatically by this repo - cross-compiling a real
-Windows binary requires actually running on Windows, so the build step
-above is the fastest reliable way to get one.)
+Every push also runs the tests and builds the `.exe` on a Windows
+machine with GitHub Actions. To grab a ready-made build, open the
+**Actions** tab, pick the latest green run, and download
+`PS4ToSteamTool` under **Artifacts**.
+
+### Trying it without Steam or a PS4
+
+1. Make a fake Steam folder, e.g. `C:\FakeSteam\userdata\12345678`.
+2. Put a few images in another folder and name them like PS4
+   screenshots, e.g. `Some Game_20220708155658.jpg`.
+3. In the tool, set the Steam folder to `C:\FakeSteam`, click Refresh,
+   enter any App ID (e.g. `268910`), untick the Steam close/reopen
+   boxes, and convert.
+4. Check `C:\FakeSteam\userdata\12345678\760\remote\268910\screenshots`:
+   files should be renamed to `2022-07-08_00001.jpg`, with a 200px-wide
+   copy in `thumbnails`, and the file's Date Taken set to 2022-07-08.
 
 ### Running from source instead
 

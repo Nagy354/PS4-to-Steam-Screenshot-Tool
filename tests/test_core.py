@@ -89,11 +89,14 @@ check(f"same-day files got distinct counters: {same_day}", len(same_day) == 2 an
 # thumbnail size check
 sample_thumb = next(thumbs_dir.glob("*.jpg"))
 with Image.open(sample_thumb) as im:
-    check(f"thumbnail fits in 200x112 box (got {im.size})", im.size[0] <= 200 and im.size[1] <= 112)
+    check(f"thumbnail is exactly 200x112 for a 16:9 screenshot (got {im.size})", im.size == (200, 112))
 
 # EXIF check
-sample_full = screenshots_dir / "2022-07-08_00001.jpg"
-check(f"expected filename for known date exists: {sample_full.name}", sample_full.exists())
+# The counter depends on sort order, which differs between OSes (Windows
+# sorts case-insensitively), so look the file up by its date only.
+matches = sorted(screenshots_dir.glob("2022-07-08_?????.jpg"))
+check(f"exactly one output for the known date 2022-07-08 (got {[m.name for m in matches]})", len(matches) == 1)
+sample_full = matches[0]
 exif = piexif.load(str(sample_full))
 dt_original = exif["Exif"].get(piexif.ExifIFD.DateTimeOriginal, b"").decode()
 check(f"EXIF DateTimeOriginal set correctly (got {dt_original})", dt_original == "2022:07:08 15:56:58")

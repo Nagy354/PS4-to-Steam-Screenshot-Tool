@@ -27,7 +27,10 @@ class App(tk.Tk):
         self.geometry("640x560")
         self.minsize(560, 480)
 
-        self._log_queue: "queue.Queue[str]" = queue.Queue()
+        # The worker thread never touches widgets directly (Tkinter isn't
+        # thread-safe). It puts messages on this queue and the main thread
+        # applies them in _drain_log_queue.
+        self._log_queue: "queue.Queue[tuple]" = queue.Queue()
         self._worker: threading.Thread | None = None
 
         cfg = core.load_config()
@@ -124,19 +127,25 @@ class App(tk.Tk):
             self.user_id_var.set(ids[0])
 
     def _log(self, message: str) -> None:
-        self._log_queue.put(message)
+        self._log_queue.put(("log", message))
 
-    def _drain_log_queue(self) -> None:
+    def _drain_log_queue(self, reschedule: bool = True) -> None:
         try:
             while True:
-                message = self._log_queue.get_nowait()
-                self.log_text.configure(state="normal")
-                self.log_text.insert("end", message + "\n")
-                self.log_text.see("end")
-                self.log_text.configure(state="disabled")
+                kind, *args = self._log_queue.get_nowait()
+                if kind == "log":
+                    self.log_text.configure(state="normal")
+                    self.log_text.insert("end", args[0] + "\n")
+                    self.log_text.see("end")
+                    self.log_text.configure(state="disabled")
+                elif kind == "progress":
+                    self._set_progress(*args)
+                elif kind == "finished":
+                    self.convert_btn.configure(state="normal")
         except queue.Empty:
             pass
-        self.after(100, self._drain_log_queue)
+        if reschedule:
+            self.after(100, self._drain_log_queue)
 
     def _set_progress(self, done: int, total: int) -> None:
         self.progress["maximum"] = total
@@ -199,7 +208,7 @@ class App(tk.Tk):
                 user_id=self.user_id_var.get().strip(),
                 app_id=self.app_id_var.get().strip(),
                 log=self._log,
-                progress=lambda done, total: self.after(0, self._set_progress, done, total),
+                progress=lambda done, total: self._log_queue.put(("progress", done, total)),
             )
 
             ok = sum(1 for r in results if r.ok)
@@ -218,7 +227,7 @@ class App(tk.Tk):
         except Exception as exc:  # noqa: BLE001
             self._log(f"[FATAL] {exc}")
         finally:
-            self.after(0, lambda: self.convert_btn.configure(state="normal"))
+            self._log_queue.put(("finished",))
 
 
 def main() -> None:
