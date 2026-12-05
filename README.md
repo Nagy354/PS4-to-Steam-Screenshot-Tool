@@ -1,5 +1,7 @@
 # PS4-to-Steam Screenshot Tool
 
+*Built July 2025 as a batch script · rewritten as a Python app August 2026*
+
 A tool to convert screenshots from your PS4 into the format Steam's
 screenshot uploader expects, while preserving the original "Date Taken."
 
