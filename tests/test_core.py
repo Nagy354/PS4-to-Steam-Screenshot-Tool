@@ -49,7 +49,7 @@ for name, expected in cases.items():
 filenames = [
     "Screenshot_20220708155658.jpg",
     "Screenshot_20220709090000_1.jpg",
-    "Screenshot_20220709090000_2.jpg",  # same date as previous -> tests counter increment
+    "Screenshot_20220709090000_2.jpg",  # same second as previous -> needs a _2 suffix
     "random_shot.png",  # no parseable date -> should still process, using fallback date
 ]
 for i, name in enumerate(filenames):
@@ -78,13 +78,13 @@ thumb_files = sorted(p.name for p in thumbs_dir.glob("*.jpg"))
 
 check(f"4 full-size files created: {out_files}", len(out_files) == 4)
 check(f"4 thumbnails created: {thumb_files}", len(thumb_files) == 4)
-check("filenames match Steam format YYYY-MM-DD_#####.jpg", all(
-    __import__("re").fullmatch(r"\d{4}-\d{2}-\d{2}_\d{5}\.jpg", n) for n in out_files
+check("filenames match Steam format YYYYMMDDHHMMSS_N.jpg", all(
+    __import__("re").fullmatch(r"\d{14}_\d+\.jpg", n) for n in out_files
 ))
 
-# two screenshots share 2022-07-09 -> counters must differ
-same_day = sorted(n for n in out_files if n.startswith("2022-07-09"))
-check(f"same-day files got distinct counters: {same_day}", len(same_day) == 2 and same_day[0] != same_day[1])
+# two screenshots share the same second -> _1 and _2
+same_sec = sorted(n for n in out_files if n.startswith("20220709090000"))
+check(f"same-second files got _1 and _2: {same_sec}", same_sec == ["20220709090000_1.jpg", "20220709090000_2.jpg"])
 
 # thumbnail size check
 sample_thumb = next(thumbs_dir.glob("*.jpg"))
@@ -92,11 +92,8 @@ with Image.open(sample_thumb) as im:
     check(f"thumbnail is exactly 200x112 for a 16:9 screenshot (got {im.size})", im.size == (200, 112))
 
 # EXIF check
-# The counter depends on sort order, which differs between OSes (Windows
-# sorts case-insensitively), so look the file up by its date only.
-matches = sorted(screenshots_dir.glob("2022-07-08_?????.jpg"))
-check(f"exactly one output for the known date 2022-07-08 (got {[m.name for m in matches]})", len(matches) == 1)
-sample_full = matches[0]
+sample_full = screenshots_dir / "20220708155658_1.jpg"
+check(f"expected filename for known date exists: {sample_full.name}", sample_full.exists())
 exif = piexif.load(str(sample_full))
 dt_original = exif["Exif"].get(piexif.ExifIFD.DateTimeOriginal, b"").decode()
 check(f"EXIF DateTimeOriginal set correctly (got {dt_original})", dt_original == "2022:07:08 15:56:58")
