@@ -25,8 +25,12 @@ What changed vs. the old .bat-based tool, and why it was "broken":
 3. Filename collisions across runs. The old script always started its
    counter at 1, so running it twice for the same game on the same day
    silently overwrote the previous batch's screenshots (both files land
-   on "2024-01-01_00001.jpg"). This version scans the existing output
-   folder first and continues numbering from there.
+   on the same name). This version never overwrites: if a name is
+   already taken it moves to the next free _2, _3, ... suffix.
+
+Output names use Steam's own screenshot scheme, YYYYMMDDHHMMSS_N.jpg
+(e.g. 20220708155658_1.jpg), the format Steam itself writes and the one
+it reliably picks up after a restart. It also keeps the exact time.
 
 4. No real error reporting. A failed `magick` or `exiftool` call just
    printed a generic line to a log file and moved on. Every step here
@@ -286,6 +290,16 @@ class ConversionResult:
     error: Optional[str] = None
 
 
+def steam_filename(dt: datetime, screenshots_dir: Path) -> str:
+    """Steam's native name, YYYYMMDDHHMMSS_N.jpg, using the first N that
+    isn't taken yet so existing screenshots are never overwritten."""
+    stamp = dt.strftime("%Y%m%d%H%M%S")
+    n = 1
+    while (screenshots_dir / f"{stamp}_{n}.jpg").exists():
+        n += 1
+    return f"{stamp}_{n}.jpg"
+
+
 def build_screenshots_dir(steam_path: Path, user_id: str, app_id: str) -> Path:
     return Path(steam_path) / "userdata" / str(user_id) / "760" / "remote" / str(app_id) / "screenshots"
 
@@ -316,25 +330,13 @@ def process_folder(
         log("[WARNING] No supported image files (.jpg, .jpeg, .png, .bmp) found in that folder.")
         return []
 
-    # Don't stomp on screenshots already imported for this game - start
-    # numbering after the highest counter already present on disk.
-    counter = 1
-    for existing in screenshots_dir.glob("*_?????.jpg"):
-        try:
-            counter = max(counter, int(existing.stem.rsplit("_", 1)[1]) + 1)
-        except (IndexError, ValueError):
-            continue
-
     results: list[ConversionResult] = []
     total = len(files)
     for i, src in enumerate(files, start=1):
         try:
             dt = extract_date_from_filename(src.name)
-            date_str = dt.strftime("%Y-%m-%d")
-            new_name = f"{date_str}_{counter:05d}.jpg"
-            while (screenshots_dir / new_name).exists():
-                counter += 1
-                new_name = f"{date_str}_{counter:05d}.jpg"
+            new_name = steam_filename(dt, screenshots_dir)
+            date_str = dt.strftime("%Y-%m-%d %H:%M:%S")
 
             full_path = screenshots_dir / new_name
             thumb_path = thumbnails_dir / new_name
@@ -348,7 +350,6 @@ def process_folder(
 
             log(f"[OK] {src.name} -> {new_name}  (date: {date_str})")
             results.append(ConversionResult(src, full_path, True))
-            counter += 1
         except Exception as exc:  # noqa: BLE001 - surface every failure to the user
             log(f"[ERROR] {src.name}: {exc}")
             results.append(ConversionResult(src, None, False, str(exc)))

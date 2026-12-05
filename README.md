@@ -3,7 +3,8 @@
 A tool to convert screenshots from your PS4 into the format Steam's
 screenshot uploader expects, while preserving the original "Date Taken."
 
-It renames files to Steam's `YYYY-MM-DD_#####.jpg` scheme, generates the
+It renames files to Steam's own `YYYYMMDDHHMMSS_N.jpg` scheme (e.g.
+`20220708155658_1.jpg`), generates the
 200x112 thumbnail Steam requires, and sets the file's Date Created /
 Date Modified and EXIF "Date Taken" to match the date embedded in the
 original PS4 filename.
@@ -33,8 +34,8 @@ folders onto. The old bugs that made it unreliable are fixed:
 - **Re-running it for the same game/day overwrote your previous
   import.** The counter always started at 1, so converting a second
   batch of screenshots for a game you'd already added screenshots to
-  could silently replace the earlier files. It now continues numbering
-  from whatever's already in the output folder.
+  could silently replace the earlier files. It now never overwrites:
+  a name that's already taken gets the next `_2`, `_3`, ... suffix.
 - **Failures were easy to miss.** Everything now gets reported per-file
   in the on-screen log instead of a separate log file you had to go
   find.
@@ -98,7 +99,7 @@ machine with GitHub Actions. To grab a ready-made build, open the
    enter any App ID (e.g. `268910`), untick the Steam close/reopen
    boxes, and convert.
 4. Check `C:\FakeSteam\userdata\12345678\760\remote\268910\screenshots`:
-   files should be renamed to `2022-07-08_00001.jpg`, with a 200px-wide
+   files should be renamed to `20220708155658_1.jpg`, with a 200px-wide
    copy in `thumbnails`, and the file's Date Taken set to 2022-07-08.
 
 ### Running from source instead
